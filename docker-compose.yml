@@ -1,0 +1,13 @@
+services:
+  hermes-admin:
+    build: .
+    restart: unless-stopped
+    # Linux only: lets the container reach a Hermes dashboard bound to 127.0.0.1:9119 on the host.
+    network_mode: host
+    env_file:
+      - .env
+    volumes:
+      - hermes_admin_data:/app/data
+
+volumes:
+  hermes_admin_data:

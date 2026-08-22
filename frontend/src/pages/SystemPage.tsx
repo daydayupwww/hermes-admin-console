@@ -1,0 +1,14 @@
+import { useEffect, useState } from 'react'
+import { Alert, Button, Card, Col, Modal, Row, Space, Typography, message } from 'antd'
+import { CheckCircleOutlined, ReloadOutlined, SafetyCertificateOutlined, SyncOutlined } from '@ant-design/icons'
+import { api, errorMessage } from '../api/client'
+import { useProfile } from '../profile'
+
+export default function SystemPage(){
+ const {profile}=useProfile();const [overview,setOverview]=useState<any>(null);const [loading,setLoading]=useState(false)
+ async function load(){setLoading(true);try{setOverview((await api.get('/admin/overview',{params:{profile}})).data)}catch(e){message.error(errorMessage(e))}finally{setLoading(false)}} useEffect(()=>{void load()},[profile])
+ async function gateway(action:string){Modal.confirm({title:`确认 ${action} Gateway？`,content:'该操作可能短暂中断正在运行的 Agent 会话。',onOk:async()=>{try{const r=(await api.post(`/admin/gateway/${action}`,null,{params:{profile}})).data;message.success(`Gateway ${action} 已提交`);setTimeout(()=>void load(),1000);return r}catch(e){message.error(errorMessage(e))}}})}
+ async function op(action:string){try{const d=(await api.post(`/admin/ops/${action}`)).data;Modal.info({title:`${action} 已启动`,width:760,content:<pre className="mono" style={{whiteSpace:'pre-wrap'}}>{JSON.stringify(d,null,2)}</pre>})}catch(e){message.error(errorMessage(e))}}
+ async function update(){try{const d=(await api.get('/admin/update/check',{params:{force:true}})).data;Modal.info({title:'Hermes Update Check',width:800,content:<pre className="mono" style={{whiteSpace:'pre-wrap',maxHeight:500,overflow:'auto'}}>{JSON.stringify(d,null,2)}</pre>})}catch(e){message.error(errorMessage(e))}}
+ return <div className="page"><Typography.Title level={2} className="page-title">System / Gateway</Typography.Title><Alert type="info" showIcon message="此页面只调用 Hermes 官方受控管理 API，不提供任意 Shell 命令输入框。" style={{marginBottom:16}}/><Row gutter={[16,16]}><Col xs={24} lg={12}><Card title="Gateway 控制" loading={loading}><Space wrap><Button type="primary" onClick={()=>gateway('start')}>Start</Button><Button icon={<SyncOutlined/>} onClick={()=>gateway('restart')}>Restart</Button><Button danger onClick={()=>gateway('stop')}>Stop</Button><Button icon={<ReloadOutlined/>} onClick={load}>Refresh</Button></Space><pre className="mono" style={{whiteSpace:'pre-wrap',marginTop:18}}>{JSON.stringify(overview?.status||{},null,2)}</pre></Card></Col><Col xs={24} lg={12}><Card title="诊断与维护"><Space wrap><Button icon={<CheckCircleOutlined/>} onClick={()=>op('doctor')}>Doctor</Button><Button icon={<SafetyCertificateOutlined/>} onClick={()=>op('security-audit')}>Security Audit</Button><Button onClick={()=>op('backup')}>Hermes Backup</Button><Button onClick={update}>Check Update</Button></Space><pre className="mono" style={{whiteSpace:'pre-wrap',marginTop:18}}>{JSON.stringify(overview?.system||{},null,2)}</pre></Card></Col></Row></div>
+}

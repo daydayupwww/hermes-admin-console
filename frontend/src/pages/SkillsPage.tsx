@@ -1,0 +1,13 @@
+import { useEffect, useState } from 'react'
+import { Alert, Card, Col, Row, Space, Switch, Table, Tag, Typography, message } from 'antd'
+import { api, errorMessage } from '../api/client'
+import { useProfile } from '../profile'
+
+export default function SkillsPage(){
+ const {profile}=useProfile(); const [skills,setSkills]=useState<any[]>([]);const [toolsets,setToolsets]=useState<any[]>([]);const [error,setError]=useState('');const [loading,setLoading]=useState(false)
+ async function load(){setLoading(true);setError('');try{const [s,t]=await Promise.all([api.get('/admin/skills',{params:{profile}}),api.get('/admin/toolsets',{params:{profile}})]);setSkills(Array.isArray(s.data)?s.data:(s.data?.skills||[]));setToolsets(Array.isArray(t.data)?t.data:(t.data?.toolsets||[]))}catch(e){setError(errorMessage(e))}finally{setLoading(false)}}
+ useEffect(()=>{void load()},[profile])
+ async function toggle(name:string,enabled:boolean){try{await api.put('/admin/skills/toggle',{name,enabled,profile});message.success(`${name} 已${enabled?'启用':'禁用'}`);await load()}catch(e){message.error(errorMessage(e))}}
+ async function toggleToolset(name:string,enabled:boolean){try{await api.put(`/admin/toolsets/${encodeURIComponent(name)}`,{enabled,profile});message.success(`${name} 已${enabled?'启用':'禁用'}`);await load()}catch(e){message.error(errorMessage(e))}}
+ return <div className="page"><Typography.Title level={2} className="page-title">Skills / Toolsets</Typography.Title>{error&&<Alert type="error" showIcon message={error} style={{marginBottom:16}}/>}<Row gutter={[16,16]}><Col xs={24} xl={14}><Card title="Skills"><Table loading={loading} rowKey={(r:any)=>r.name} dataSource={skills} pagination={{pageSize:15}} columns={[{title:'Skill',dataIndex:'name',render:(x)=><strong>{x}</strong>},{title:'分类',dataIndex:'category',render:(x)=><Tag>{x||'-'}</Tag>},{title:'说明',dataIndex:'description'},{title:'启用',dataIndex:'enabled',render:(x,r:any)=><Switch checked={x!==false} onChange={v=>toggle(r.name,v)}/>} ]}/></Card></Col><Col xs={24} xl={10}><Card title="Toolsets"><Table loading={loading} rowKey={(r:any)=>r.name||r.id} dataSource={toolsets} pagination={false} columns={[{title:'名称',dataIndex:'name',render:(x,r:any)=><Space direction="vertical" size={0}><strong>{r.label||x}</strong><Typography.Text type="secondary" style={{fontSize:12}}>{r.description}</Typography.Text></Space>},{title:'状态',render:(_:any,r:any)=><Space direction="vertical"><Switch checked={r.active===true} disabled={r.configured===false} onChange={v=>toggleToolset(r.name||r.id,v)}/>{r.configured===false&&<Tag color="orange">Not configured</Tag>}</Space>} ]}/></Card></Col></Row></div>
+}
